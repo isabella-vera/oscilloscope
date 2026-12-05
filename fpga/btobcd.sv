@@ -12,7 +12,9 @@
 // 3. Shift the entire register left by 1 bit.
 // 4. Repeat for n shifts (for an n-bit binary input)
 
-module b-to-bcd(
+`timescale 1ns/1ps
+
+module btobcd(
   input  logic clk,
   input  logic reset,
   input  logic start, 

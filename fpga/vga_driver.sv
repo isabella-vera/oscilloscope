@@ -5,10 +5,12 @@
 
 // top module for all things vga display
 
+`timescale 1ns/1ps
+
 module vga_driver(
   input logic clk, reset,
   input logic [15:0] rd_data,
-  output logic frame_start
+  output logic frame_start,
   output logic [13:0] rd_addr, 
   output logic h_sync, v_sync, R, G, B
 );
@@ -71,10 +73,10 @@ module vga_driver(
   // -------------- Binary to Binary Coded Decimal --------------
   logic [19:0] trigBCD, vmaxBCD, vminBCD, freqBCD;
 
-  b-to-bcd bcd_trig(.clk(clk), .reset(reset), .start(load_done), .binary(trig), .bcd(trigBCD));
-  b-to-bcd bcd_vmax(.clk(clk), .reset(reset), .start(load_done), .binary(vmax), .bcd(vmaxBCD));
-  b-to-bcd bcd_vmin(.clk(clk), .reset(reset), .start(load_done), .binary(vmin), .bcd(vminBCD));
-  b-to-bcd bcd_freq(.clk(clk), .reset(reset), .start(load_done), .binary(freq), .bcd(freqBCD));
+  btobcd bcd_trig(.clk(clk), .reset(reset), .start(load_done), .binary(trig), .bcd(trigBCD));
+  btobcd bcd_vmax(.clk(clk), .reset(reset), .start(load_done), .binary(vmax), .bcd(vmaxBCD));
+  btobcd bcd_vmin(.clk(clk), .reset(reset), .start(load_done), .binary(vmin), .bcd(vminBCD));
+  btobcd bcd_freq(.clk(clk), .reset(reset), .start(load_done), .binary(freq), .bcd(freqBCD));
   // ------------------------------------------------------------
 
 
@@ -152,9 +154,9 @@ module vga_driver(
   text text (
     .clk(clk),
     .x(x), .y(y),
-    .min_neg(vmin[15]),  .min_bcd(min_bcd[11:0]),
-    .max_neg(vmax[15]),  .max_bcd(max_bcd[11:0]),
-    .trig_neg(trig[15]), .trig_bcd(trig_bcd[11:0]),
+    .min_neg(vmin[15]),  .min_bcd(vminBCD[11:0]),
+    .max_neg(vmax[15]),  .max_bcd(vmaxBCD[11:0]),
+    .trig_neg(trig[15]), .trig_bcd(trigBCD[11:0]),
     .freq_bcd(freq_bcd),
     .text_on(text_on),
     .text_box(text_box)
@@ -164,8 +166,8 @@ module vga_driver(
 
   // --------------------- Register Outputs ---------------------
   always_ff @(posedge clk) begin
-    hsync <= hs1;
-    vsync <= vs1;
+    h_sync <= hs1;
+    v_sync <= vs1;
 
     if (!vis1)                      {R,G,B} <= backColor;
     else if (text_on)               {R,G,B} <= textColor;

@@ -5,6 +5,8 @@
 
 // instantiates two blocks of SPRAM to create a pingpong buffer
 
+`timescale 1ns/1ps
+
 module ping_pong_buffer(
   // overall inputs
   input logic clk, rst,
@@ -18,8 +20,8 @@ module ping_pong_buffer(
   // read inputs and output
   input logic frame_start,
   input logic [13:0] rd_addr,
-  output logic [15:0] rd_data
-  output logic ready; // connect to MISO line in top module
+  output logic [15:0] rd_data,
+  output logic ready // connect to MISO line in top module
 );
 
   // block == 0: read block A, write block B
@@ -73,6 +75,6 @@ module ping_pong_buffer(
   // register bank to match the 1-cycle read latency
   logic backup_block;
   always_ff @(posedge clk) backup_block <= block;
-  assign rd_data = backup_blockk ? data_b : data_a;
+  assign rd_data = backup_block ? data_b : data_a;
 
 endmodule

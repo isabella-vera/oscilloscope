@@ -9,6 +9,8 @@
 // MSB first
 // SPI pins are oversampled by clk, so clk must be much faster than SCK (currently 25MHz vs less than 1MHz which should be good)
 
+`timescale 1ns/1ps
+
 module spi (
   // from fpga
   input logic clk,
@@ -64,7 +66,7 @@ module spi (
   // tells buffer where to store the new 16-bits that were just shifted in
   // max is 365 bc we have 730 bytes which 730/2=365 16-bit words
   // ----------------------------------------------------------------------
-  counter #(.width(14), .max(365)) addr_counter (.clk(clk), .reset(reset), .enable(wr_en), .out(wr_addr));
+  counter #(.width(14), .max(365)) addr_counter (.clk(clk), .reset(reset | ~cs_active), .enable(wr_en), .out(wr_addr));
 
   assign msg_done = wr_en && (wr_addr == 364);
 

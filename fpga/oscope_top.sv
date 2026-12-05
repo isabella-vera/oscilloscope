@@ -5,6 +5,8 @@
 
 // top module for final microps project (super cool oscope)
 
+`timescale 1ns/1ps
+
 module oscope_top(
   input logic reset,
 
@@ -46,9 +48,9 @@ module oscope_top(
   spi spi(.clk(clk), .reset(reset_s[1]), .sck(sck), .cs(cs), .mosi(mosi),
           .wr_en(wr_enable), .msg_done(msg_done), .wr_addr(wr_addr), .wr_data(wr_data));
 
-  vga_driver vga (.clk(clk), .reset(reset), .frame_start(frame_start),
+  vga_driver vga (.clk(clk), .reset(reset_s[1]), .frame_start(frame_start),
                   .rd_addr(read_address), .rd_data(read_data),
-                  .hsync(vga_h_sync), .vsync(vga_v_sync), .R(R), .G(G), .B(B));
+                  .h_sync(vga_h_sync), .v_sync(vga_v_sync), .R(R), .G(G), .B(B));
 
   assign miso = ready;
 

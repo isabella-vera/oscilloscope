@@ -11,6 +11,8 @@
 // Trigger: (+/-)X.XX
 // Frequency: XXXXX Hz
 
+`timescale 1ns/1ps
+
 module text #(
   parameter int X0 = 16,
   parameter int Y0 = 16
@@ -23,7 +25,7 @@ module text #(
   input logic [11:0] max_bcd,  // ones, tenths, hundreths
   input logic trig_neg, 
   input logic [11:0] trig_bcd, // ones, tenths, hundreths
-  input logic [19:0] freq_bcd  // 5 digits
+  input logic [19:0] freq_bcd,  // 5 digits
 
   output logic text_on,
   output logic text_box

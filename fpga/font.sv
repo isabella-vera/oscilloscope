@@ -17,6 +17,7 @@
 // numbers: 0 1 2 3 4 5 6 7 8 9 
 // symbols: . : + -
 
+`timescale 1ns/1ps
 
 module font(
   input  logic [7:0] ch,      // ASCII code

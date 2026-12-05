@@ -5,6 +5,7 @@
 
 // Reads frame out of the buffer, saves the header, unpacks the samples
 
+`timescale 1ns/1ps
 
 module unpacker #(
   parameter int N_HEADER  = 5,
@@ -29,7 +30,7 @@ module unpacker #(
   output logic        done            // pulse: header + samples all loaded
 );
 
-  typedef enum logic [1:0] {WAIT, REQ, GRAB, DONE};
+  typedef enum logic [1:0] {WAIT, REQ, GRAB, DONE} state_t;
   state_t state;
 
   logic [8:0]  word_idx;   // 0..364

@@ -4,7 +4,12 @@
 # jacquard-board: upduino-v3.1
 # jacquard-top: oscope_top
 set_io -nowarn B 13
+set_io -nowarn cs 26
 set_io -nowarn G 12
+set_io -nowarn miso 31
+set_io -nowarn mosi 27
 set_io -nowarn R 20
+set_io -nowarn reset 23
+set_io -nowarn sck 25
 set_io -nowarn vga_h_sync 21
 set_io -nowarn vga_v_sync 10

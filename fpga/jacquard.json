@@ -1,13 +1,18 @@
 {
-  "top": "oscope_top",
+  "top": "spi_tb",
   "build": {
     "board": "upduino-v3.1",
     "top": "oscope_top",
     "frontend": "slang",
     "pins": {
       "B": 13,
+      "cs": 26,
       "G": 12,
+      "miso": 31,
+      "mosi": 27,
       "R": 20,
+      "reset": 23,
+      "sck": 25,
       "vga_h_sync": 21,
       "vga_v_sync": 10
     }
