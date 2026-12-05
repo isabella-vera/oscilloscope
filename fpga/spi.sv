@@ -1,3 +1,8 @@
+// Isabella Vera and Esteban Gonzalez
+// November 2026
+// ivera@g.hmc.edu
+// estgonzalez@g.hmc.edu
+//
 // soft SPI
 // shifts in 16 bits at a time from MCU (bc pingpong buffer reads 16 bits at a time)
 // CPOL = 0, CPHA = 0: MOSI is sampled on the rising edge of SCK
@@ -57,11 +62,11 @@ module spi (
   // goes through addresses
   // wired in top to ping pong buffer
   // tells buffer where to store the new 16-bits that were just shifted in
-  // max is 364 bc we have 728 bytes which 728/2=364 16-bit words
+  // max is 365 bc we have 730 bytes which 730/2=365 16-bit words
   // ----------------------------------------------------------------------
-  counter #(.width(14), .max(364)) addr_counter (.clk(clk), .reset(reset), .enable(wr_en), .out(wr_addr));
+  counter #(.width(14), .max(365)) addr_counter (.clk(clk), .reset(reset), .enable(wr_en), .out(wr_addr));
 
-  assign msg_done = wr_en && (wr_addr == 363);
+  assign msg_done = wr_en && (wr_addr == 364);
 
   //--------------------------------------------------
   // Implement SPI / SHIFT REGISTER

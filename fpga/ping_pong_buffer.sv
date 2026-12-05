@@ -1,3 +1,10 @@
+// Isabella Vera and Esteban Gonzalez
+// November 2026
+// ivera@g.hmc.edu
+// estgonzalez@g.hmc.edu
+
+// instantiates two blocks of SPRAM to create a pingpong buffer
+
 module ping_pong_buffer(
   // overall inputs
   input logic clk, rst,
