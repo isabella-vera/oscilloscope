@@ -42,8 +42,8 @@ module vga_driver(
   logic line_done;
   assign line_done = (x == H_TOTAL - 1);
 
-  counter #(.width(10), .max(H_TOTAL)) h_cnt (clk, 1'b0, 1'b1,      x);
-  counter #(.width(10), .max(V_TOTAL)) v_cnt (clk, 1'b0, line_done, y);
+  counter #(.width(10), .max(H_TOTAL)) h_cnt (clk, reset, 1'b1,      x);
+  counter #(.width(10), .max(V_TOTAL)) v_cnt (clk, reset, line_done, y);
 
   logic visible, border;
   assign visible = (x < H_VISIBLE) && (y < V_VISIBLE);
@@ -73,9 +73,9 @@ module vga_driver(
   // -------------- Binary to Binary Coded Decimal --------------
   logic [19:0] trigBCD, vmaxBCD, vminBCD, freqBCD;
 
-  btobcd bcd_trig(.clk(clk), .reset(reset), .start(load_done), .binary(trig), .bcd(trigBCD));
-  btobcd bcd_vmax(.clk(clk), .reset(reset), .start(load_done), .binary(vmax), .bcd(vmaxBCD));
-  btobcd bcd_vmin(.clk(clk), .reset(reset), .start(load_done), .binary(vmin), .bcd(vminBCD));
+  btobcd bcd_trig(.clk(clk), .reset(reset), .start(load_done), .binary(trig[15] ? -trig : trig), .bcd(trigBCD));
+  btobcd bcd_vmax(.clk(clk), .reset(reset), .start(load_done), .binary(vmax[15] ? -vmax : vmax), .bcd(vmaxBCD));
+  btobcd bcd_vmin(.clk(clk), .reset(reset), .start(load_done), .binary(vmin[15] ? -vmin : vmin), .bcd(vminBCD));
   btobcd bcd_freq(.clk(clk), .reset(reset), .start(load_done), .binary(freq), .bcd(freqBCD));
   // ------------------------------------------------------------
 
@@ -86,11 +86,11 @@ module vga_driver(
   logic [8:0] sample_q;
   logic [9:0] samp_raddr;
 
-  assign samp_radder = (x < 10'd640) ? x : 10'd0;
+  assign samp_raddr = (x < 10'd640) ? x : 10'd0;
 
   always_ff @(posedge clk) begin
     if (samp_we) sample_mem[samp_waddr] <= samp_wdata;
-    sample_q <= sample_mem[samp_radder];
+    sample_q <= sample_mem[samp_raddr];
   end
   // ------------------------------------------------------------
 
@@ -157,7 +157,7 @@ module vga_driver(
     .min_neg(vmin[15]),  .min_bcd(vminBCD[11:0]),
     .max_neg(vmax[15]),  .max_bcd(vmaxBCD[11:0]),
     .trig_neg(trig[15]), .trig_bcd(trigBCD[11:0]),
-    .freq_bcd(freq_bcd),
+    .freq_bcd(freqBCD),
     .text_on(text_on),
     .text_box(text_box)
   );
@@ -172,7 +172,8 @@ module vga_driver(
     if (!vis1)                      {R,G,B} <= backColor;
     else if (text_on)               {R,G,B} <= textColor;
     else if (trace_on && !text_box) {R,G,B} <= traceColor;
-    else if (grid_on && !text_box)  {R,G,B} <= backColor;
+    else if (grid_on && !text_box)  {R,G,B} <= textColor;
+    else                            {R,G,B} <= backColor;
   end
   // ------------------------------------------------------------
 

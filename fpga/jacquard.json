@@ -1,20 +1,26 @@
 {
-  "top": "spi_tb",
+  "top": "oscope_top_tb",
   "build": {
     "board": "upduino-v3.1",
     "top": "oscope_top",
     "frontend": "slang",
+    "allowUnconstrained": true,
     "pins": {
-      "B": 13,
-      "cs": 26,
-      "G": 12,
-      "miso": 31,
-      "mosi": 27,
-      "R": 20,
-      "reset": 23,
-      "sck": 25,
-      "vga_h_sync": 21,
-      "vga_v_sync": 10
+      "B": 18,
+      "cs": 20,
+      "G": 9,
+      "miso": 12,
+      "mosi": 10,
+      "R": 13,
+      "reset": 34,
+      "sck": 21,
+      "vga_h_sync": 11,
+      "vga_v_sync": 19
+    },
+    "pinOptions": {
+      "reset": {
+        "pullup": true
+      }
     }
   }
 }

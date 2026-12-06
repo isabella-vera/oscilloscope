@@ -16,9 +16,12 @@ module oscope_top_tb();
   logic miso, vga_h_sync, vga_v_sync, R, G, B;
 
   localparam int  FRAME_WORDS = 365;
-  localparam int  N_FRAMES    = 3;
-  localparam real SCK_PERIOD  = 1000.0;        // ns -> 1 MHz SCK
+  localparam int  N_FRAMES    = 2;           // two messages, so the second goes through a used buffer
+  localparam real SCK_PERIOD  = 400.0;         // ns -> 2.5 MHz SCK (under the 3 MHz limit), keeps the sim short
   localparam real READY_TIMEOUT = 40_000_000;  // ns, > 2 VGA frames
+  localparam bit  FAST_VGA    = 1;   // jump the VGA line counter to 478 after each message so
+                                     // frame_start comes in ~2 lines instead of up to 17.5 ms
+  localparam bit  LIMIT_DUMP  = 1;   // waveform only for the last message's swap and load
 
   int errors = 0;
 
@@ -127,27 +130,45 @@ module oscope_top_tb();
     // T1: after reset the write buffer is free
     check(miso === 1'b0, "T1: ready = 0 after reset");
 
-    // T2..: the MCU loop. Frames 2 and 3 are written while the previous
-    // frame is being displayed, so the read checker also covers
-    // read-while-write.
+    if (LIMIT_DUMP) $dumpoff;
+
+    // T2..: the MCU loop: wait for ready low, send a message, check ready
+    // goes high, let the VGA swap buffers and load it, check what it loaded
     for (int f = 1; f <= N_FRAMES; f++) begin
       wait_ready_low($sformatf("T%0d", f + 1));
       send_frame(f);
       check(miso === 1'b1, $sformatf("T%0d: ready = 1 after sending frame %0d", f + 1, f));
+
+      if (LIMIT_DUMP && f == N_FRAMES) $dumpon;
+
+      // skip ahead to the end of the visible area so frame_start comes soon
+      if (FAST_VGA) begin
+        @(negedge clk) force dut.vga.v_cnt.out = 10'd478;
+        @(negedge clk) release dut.vga.v_cnt.out;
+      end
+
+      // frame_start swaps the buffers, then the unpacker reads the message
+      begin
+        realtime t0;
+        t0 = $realtime;
+        while (dut.vga.load_done !== 1'b1 && ($realtime - t0) < READY_TIMEOUT) @(posedge clk);
+      end
+      check(dut.vga.load_done === 1'b1, $sformatf("T%0d: VGA loaded frame %0d", f + 1, f));
+      check(n_swaps == f,               $sformatf("T%0d: %0d buffer swaps (exp %0d)", f + 1, n_swaps, f));
+      check(miso === 1'b0,              $sformatf("T%0d: ready cleared by the swap", f + 1));
+
+      // the header words should have made it all the way from MOSI to the VGA
+      @(negedge clk);
+      check(dut.vga.trig   === pattern(f, 0) && dut.vga.vmax === pattern(f, 1) &&
+            dut.vga.vmin   === pattern(f, 2) && dut.vga.freq === pattern(f, 3) &&
+            dut.vga.hscale === pattern(f, 4),
+            $sformatf("T%0d: VGA header = words 0-4 of frame %0d", f + 1, f));
     end
 
-    // final swap puts the last frame on screen; let the VGA read it for a while
-    wait_ready_low("END");
-    begin
-      realtime t0;
-      t0 = $realtime;
-      while (reads_since_swap < 2000 && ($realtime - t0) < READY_TIMEOUT) @(posedge clk);
-    end
-
-    check(n_swaps == N_FRAMES,         $sformatf("END: %0d buffer swaps (exp %0d)", n_swaps, N_FRAMES));
     check(shown_frame == N_FRAMES,     $sformatf("END: frame %0d on screen (exp %0d)", shown_frame, N_FRAMES));
-    check(reads_checked > 0,           $sformatf("END: VGA read the buffer (%0d reads checked)", reads_checked));
-    check(read_errors == 0,            $sformatf("END: every VGA read matched the displayed frame (%0d bad)", read_errors));
+    check(reads_checked >= FRAME_WORDS * N_FRAMES,
+                                       $sformatf("END: VGA read the buffer (%0d reads checked)", reads_checked));
+    check(read_errors == 0,            $sformatf("END: every buffer read matched the frame on screen (%0d bad)", read_errors));
 
     $display("--------------------------------");
     if (errors == 0) $display("ALL TESTS PASSED");

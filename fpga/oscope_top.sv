@@ -28,7 +28,7 @@ module oscope_top(
   // reset is currently active high so flip here if the physical button doesn't work that way
   // synchronize reset
   logic [1:0] reset_s;
-  always_ff @(posedge clk) reset_s <= {reset_s[0], reset};  // reset_s[1] is the synchronized reset
+  always_ff @(posedge clk) reset_s <= {reset_s[0], ~reset};  // reset_s[1] is the synchronized reset
 
 
   // define nets
