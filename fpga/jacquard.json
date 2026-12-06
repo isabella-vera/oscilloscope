@@ -6,16 +6,16 @@
     "frontend": "slang",
     "allowUnconstrained": true,
     "pins": {
-      "B": 18,
+      "B": 13,
       "cs": 20,
       "G": 9,
       "miso": 12,
       "mosi": 10,
-      "R": 13,
+      "R": 18,
       "reset": 34,
       "sck": 21,
-      "vga_h_sync": 11,
-      "vga_v_sync": 19
+      "vga_h_sync": 3,
+      "vga_v_sync": 44
     },
     "pinOptions": {
       "reset": {

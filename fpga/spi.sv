@@ -64,11 +64,22 @@ module spi (
   // goes through addresses
   // wired in top to ping pong buffer
   // tells buffer where to store the new 16-bits that were just shifted in
-  // max is 365 bc we have 730 bytes which 730/2=365 16-bit words
-  // ----------------------------------------------------------------------
-  counter #(.width(14), .max(365)) addr_counter (.clk(clk), .reset(reset | ~cs_active), .enable(wr_en), .out(wr_addr));
+  // max/words is 366 bc we have 732 bytes which 732/2=366 16-bit words
 
-  assign msg_done = wr_en && (wr_addr == 364);
+  // this message is split like this:
+  // 2 bytes/16 bits trigger voltage (-500 to 500 V in signed binary)
+  // 2 bytes/16 bits vmax            (-500 to 500 V in signed binary)
+  // 2 bytes/16 bits vmin            (-500 to 500 V in signed binary)
+  // 2 bytes/16 bits freq            (0 to 10000 hz in unsigned binary)
+  // 2 bytes/16 bits hscale          (one-hot encoded)
+  // 2 bytes/16 bits trigger row     (0 to 479 to indicate row the trigger should appear on)
+  // 720 bytes of signal             (every 9 bits is a sample)
+
+  // ----------------------------------------------------------------------
+  localparam int words = 366; // # of 16-bit words
+  counter #(.width(14), .max(words)) addr_counter (.clk(clk), .reset(reset | ~cs_active), .enable(wr_en), .out(wr_addr));
+
+  assign msg_done = wr_en && (wr_addr == words);
 
   //--------------------------------------------------
   // Implement SPI / SHIFT REGISTER

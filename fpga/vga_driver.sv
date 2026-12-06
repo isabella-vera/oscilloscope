@@ -16,15 +16,17 @@ module vga_driver(
 );
 
   // colors  {RGB}
-  // black  3'b000
-  // white  3'b111
-  // yellow 3'b110
-  // blue   3'b001
+  // black   3'b000
+  // white   3'b111
+  // yellow  3'b110
+  // blue    3'b001
+  // magenta 3'b101
 
   localparam logic [2:0] traceColor = 3'b110; // yellow
   localparam logic [2:0] gridColor  = 3'b111; // white
   localparam logic [2:0] textColor  = 3'b111; // white
   localparam logic [2:0] backColor  = 3'b000; // black
+  localparam logic [2:0] trigColor  = 3'b101; // magenta
 
 
   // ------------------------ VGA TIMING ------------------------
@@ -55,7 +57,7 @@ module vga_driver(
 
 
   // ------------------------ LOAD FRAME ------------------------
-  logic [15:0] trig, vmax, vmin, freq, hscale;
+  logic [15:0] trig, vmax, vmin, freq, hscale, trow;
   logic        samp_we, load_done;
   logic [9:0]  samp_waddr;
   logic [8:0]  samp_wdata;
@@ -63,7 +65,7 @@ module vga_driver(
   unpacker loadFrame (
     .clk(clk), .reset(reset), .start(frame_start),
     .rd_addr(rd_addr), .rd_data(rd_data),
-    .trig(trig), .vmax(vmax), .vmin(vmin), .freq(freq), .hscale(hscale),
+    .trig(trig), .vmax(vmax), .vmin(vmin), .freq(freq), .hscale(hscale), .trow(trow),
     .samp_we(samp_we), .samp_waddr(samp_waddr), .samp_wdata(samp_wdata),
     .done(load_done)
   );
@@ -148,6 +150,20 @@ module vga_driver(
   // create the dashed line (2 px on, 2px off down the line)
   assign grid_on = ((grid_cnt == 0) || (x1 == 10'd639)) && (y1[1] == 1'b0);
 
+  // place trigger level on the screen
+  assign trig_line_on = (y1 == trow[9:0]);   // solid line
+
+  // for a lil triangle on the left edge pointing at the trigger
+  localparam int TRI_W = 4;          // triangle is TRI_W wide, 2*TRI_W-1 tall
+  logic [9:0] dy;
+  logic       trig_mark_on;
+
+  // vertical distance from the trigger row
+  assign dy = (y1 >= trow[9:0]) ? (y1 - trow[9:0]) : (trow[9:0] - y1);
+
+  // filled ">" against the left edge, tip at x = TRI_W-1 on the trigger row
+  assign trig_mark_on = (x1 < TRI_W) && ((x1 + dy) < TRI_W);
+
   // get the text for the measurement values
   logic text_on, text_box;
 
@@ -169,11 +185,12 @@ module vga_driver(
     h_sync <= hs1;
     v_sync <= vs1;
 
-    if (!vis1)                      {R,G,B} <= backColor;
-    else if (text_on)               {R,G,B} <= textColor;
-    else if (trace_on && !text_box) {R,G,B} <= traceColor;
-    else if (grid_on && !text_box)  {R,G,B} <= textColor;
-    else                            {R,G,B} <= backColor;
+    if (!vis1)                          {R,G,B} <= backColor;
+    else if (text_on)                   {R,G,B} <= textColor;
+    else if (trace_on && !text_box)     {R,G,B} <= traceColor;
+    else if (trig_line_on && !text_box) {R,G,B} <= trigColor;
+    else if (grid_on && !text_box)      {R,G,B} <= textColor;
+    else                                {R,G,B} <= backColor;
   end
   // ------------------------------------------------------------
 

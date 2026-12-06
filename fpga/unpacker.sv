@@ -8,7 +8,7 @@
 `timescale 1ns/1ps
 
 module unpacker #(
-  parameter int N_HEADER  = 5,
+  parameter int N_HEADER  = 6,
   parameter int N_SAMPLES = 640
 )(
   input  logic        clk,
@@ -20,7 +20,7 @@ module unpacker #(
   output logic [13:0] rd_addr,
 
   // header values
-  output logic [15:0] trig, vmax, vmin, freq, hscale,
+  output logic [15:0] trig, vmax, vmin, freq, hscale, trow,
 
   // sample RAM write port
   output logic        samp_we,
@@ -63,11 +63,12 @@ module unpacker #(
         GRAB: begin
           if (word_idx < N_HEADER) begin
             case (word_idx)
-              0: trig   <= rd_data;
-              1: vmax   <= rd_data;
-              2: vmin   <= rd_data;
-              3: freq   <= rd_data;
-              4: hscale <= rd_data;
+              0: trig    <= rd_data;
+              1: vmax    <= rd_data;
+              2: vmin    <= rd_data;
+              3: freq    <= rd_data;
+              4: hscale  <= rd_data;
+              5: trow    <= rd_data;
               default: ;
             endcase
             word_idx <= word_idx + 1;
