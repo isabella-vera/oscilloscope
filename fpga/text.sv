@@ -26,18 +26,37 @@ module text #(
   input logic trig_neg, 
   input logic [11:0] trig_bcd, // ones, tenths, hundreths
   input logic [19:0] freq_bcd,  // 5 digits
+  input logic [15:0] hscale,    // one-hot time/div select
 
   output logic text_on,
   output logic text_box
 );
 
   localparam int CHARS = 19; // most characters in a line
-  localparam int LINES = 4; 
+  localparam int LINES = 5; 
 
   localparam logic [8*5-1:0]  L_MIN  = "Min: ";
   localparam logic [8*5-1:0]  L_MAX  = "Max: ";
   localparam logic [8*9-1:0]  L_TRIG = "Trigger: ";
   localparam logic [8*11-1:0] L_FREQ = "Frequency: ";
+
+  // time/div strings, all padded to 10 characters
+  localparam logic [8*10-1:0] TD_75US  = "75 us/div ";
+  localparam logic [8*10-1:0] TD_300US = "300 us/div";
+  localparam logic [8*10-1:0] TD_3MS   = "3 ms/div  ";
+  localparam logic [8*10-1:0] TD_30MS  = "30 ms/div ";
+  localparam logic [8*10-1:0] TD_NONE  = "          ";
+
+  logic [8*10-1:0] tdiv_str;
+  always_comb begin
+    case (hscale)
+      16'h0001: tdiv_str = TD_75US;
+      16'h0002: tdiv_str = TD_300US;
+      16'h0004: tdiv_str = TD_3MS;
+      16'h0008: tdiv_str = TD_30MS;
+      default:  tdiv_str = TD_NONE;
+    endcase
+  end
 
   // track what part of the textbox we're in
   logic [9:0] rx, ry;
@@ -47,10 +66,10 @@ module text #(
   logic in_box;
   assign in_box = (x >= X0) && (rx < CHARS * 16) && (y >= Y0) && (ry < LINES * 16);
 
-  logic [1:0] line;     // which text line
+  logic [2:0] line;     // which text line (0..4)
   logic [4:0] col;      // which character in the line
   logic [2:0] fr, fc;   // row / column inside the 8x8 font cell
-  assign line = ry[5:4];
+  assign line = ry[6:4];
   assign col  = rx[8:4];
   assign fr   = ry[3:1];   // [3:1] instead of [2:0] = 2x scale
   assign fc   = rx[3:1];
@@ -80,10 +99,10 @@ module text #(
   always_comb begin
     ch = " ";
     case (line)
-      2'd0: ch = (col < 5) ? L_MIN[8*(4 - col) +: 8]  : volt_char(col - 5'd5, min_neg,  min_bcd);
-      2'd1: ch = (col < 5) ? L_MAX[8*(4 - col) +: 8]  : volt_char(col - 5'd5, max_neg,  max_bcd);
-      2'd2: ch = (col < 9) ? L_TRIG[8*(8 - col) +: 8] : volt_char(col - 5'd9, trig_neg, trig_bcd);
-      2'd3: begin
+      3'd0: ch = (col < 5) ? L_MIN[8*(4 - col) +: 8]  : volt_char(col - 5'd5, min_neg,  min_bcd);
+      3'd1: ch = (col < 5) ? L_MAX[8*(4 - col) +: 8]  : volt_char(col - 5'd5, max_neg,  max_bcd);
+      3'd2: ch = (col < 9) ? L_TRIG[8*(8 - col) +: 8] : volt_char(col - 5'd9, trig_neg, trig_bcd);
+      3'd3: begin
         if (col < 11) ch = L_FREQ[8*(10 - col) +: 8];
         else case (col)
           // leading zeros shown as spaces
@@ -97,6 +116,8 @@ module text #(
           default: ch = " ";
         endcase
       end
+      3'd4: ch = (col < 10) ? tdiv_str[8*(9 - col) +: 8] : " ";
+      default: ch = " ";
     endcase
   end
 

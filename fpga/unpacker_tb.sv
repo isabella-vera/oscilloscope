@@ -10,18 +10,18 @@ module unpacker_tb();
   logic        clk, reset, start;
   logic [15:0] rd_data;
   logic [13:0] rd_addr;
-  logic [15:0] trig, vmax, vmin, freq, hscale;
+  logic [15:0] trig, vmax, vmin, freq, hscale, trow;
   logic        samp_we;
   logic [9:0]  samp_waddr;
   logic [8:0]  samp_wdata;
   logic        done;
 
-  localparam int MSG_WORDS = 365;
+  localparam int MSG_WORDS = 366;
   int errors = 0;
 
   unpacker dut(.clk(clk), .reset(reset), .start(start),
                .rd_data(rd_data), .rd_addr(rd_addr),
-               .trig(trig), .vmax(vmax), .vmin(vmin), .freq(freq), .hscale(hscale),
+               .trig(trig), .vmax(vmax), .vmin(vmin), .freq(freq), .hscale(hscale), .trow(trow),
                .samp_we(samp_we), .samp_waddr(samp_waddr), .samp_wdata(samp_wdata),
                .done(done));
 
@@ -48,8 +48,8 @@ module unpacker_tb();
   logic [8:0]  samples [0:639];
 
   // header + 640 9-bit samples packed as one MSB-first bit stream from word 5
-  task automatic build_msg(input int seed, input logic [15:0] h0, h1, h2, h3, h4);
-    msg[0] = h0; msg[1] = h1; msg[2] = h2; msg[3] = h3; msg[4] = h4;
+  task automatic build_msg(input int seed, input logic [15:0] h0, h1, h2, h3, h4, h5);
+    msg[0] = h0; msg[1] = h1; msg[2] = h2; msg[3] = h3; msg[4] = h4; msg[5] = h5;
     for (int i = 0; i < 640; i++) samples[i] = (i * seed + 3) % 512;   // hits 0..511
     samples[0] = 9'h1FF; samples[639] = 9'h000;                       // all ones / all zeros at the ends
     for (int w = 5; w < MSG_WORDS; w++) msg[w] = '0;
@@ -74,7 +74,7 @@ module unpacker_tb();
   end
 
   // ---------------- one load ----------------
-  task automatic run_load(input string label, input logic [15:0] h0, h1, h2, h3, h4);
+  task automatic run_load(input string label, input logic [15:0] h0, h1, h2, h3, h4, h5);
     int cycles, bad;
     n_writes = 0; n_done = 0; order_bad = 0;
 
@@ -120,12 +120,12 @@ module unpacker_tb();
     check(samp_we === 1'b0 && done === 1'b0, "T1: idle after reset");
 
     // T2: first message
-    build_msg(7, 16'hFF85, 16'd480, 16'hFF06, 16'd1000, 16'h0004);
-    run_load("T2", 16'hFF85, 16'd480, 16'hFF06, 16'd1000, 16'h0004);
+    build_msg(7, 16'hFF85, 16'd480, 16'hFF06, 16'd1000, 16'h0004, 16'h0001);
+    run_load("T2", 16'hFF85, 16'd480, 16'hFF06, 16'd1000, 16'h0004, 16'h0001);
 
     // T3: second, different message, to make sure no state carries over
-    build_msg(13, 16'd250, 16'hFE0C, 16'd0, 16'd10000, 16'h0010);
-    run_load("T3", 16'd250, 16'hFE0C, 16'd0, 16'd10000, 16'h0010);
+    build_msg(13, 16'd250, 16'hFE0C, 16'd0, 16'd10000, 16'h0010, 16'h0002);
+    run_load("T3", 16'd250, 16'hFE0C, 16'd0, 16'd10000, 16'h0010, 16'h0002);
 
     $display("--------------------------------");
     if (errors == 0) $display("ALL TESTS PASSED");

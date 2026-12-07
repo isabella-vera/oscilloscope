@@ -79,7 +79,7 @@ module spi (
   localparam int words = 366; // # of 16-bit words
   counter #(.width(14), .max(words)) addr_counter (.clk(clk), .reset(reset | ~cs_active), .enable(wr_en), .out(wr_addr));
 
-  assign msg_done = wr_en && (wr_addr == words);
+  assign msg_done = wr_en && (wr_addr == words - 1);
 
   //--------------------------------------------------
   // Implement SPI / SHIFT REGISTER

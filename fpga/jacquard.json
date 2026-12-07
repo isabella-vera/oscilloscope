@@ -1,5 +1,5 @@
 {
-  "top": "oscope_top_tb",
+  "top": "unpacker_tb",
   "build": {
     "board": "upduino-v3.1",
     "top": "oscope_top",

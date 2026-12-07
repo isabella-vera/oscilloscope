@@ -127,19 +127,10 @@ module vga_driver(
   // CURRENTLY PLACEHOLDER VALUES, CHANGE WHEN ZOOM FINALIZED
   // spacing = (pixels per second on screen) * (time per division)
   // creates dashed vertical lines
-  logic [9:0] spacing, grid_cnt;
+  logic [9:0] grid_cnt;
   logic grid_on;
 
-  always_comb begin 
-    case(hscale)
-      16'h0001: spacing = 10'd32;
-      16'h0002: spacing = 10'd64;
-      16'h0004: spacing = 10'd80;
-      16'h0008: spacing = 10'd128;
-      16'h0010: spacing = 10'd160;
-      default:  spacing = 10'd64;
-    endcase
-  end
+  localparam logic [9:0] spacing = 10'd80;
 
   always_ff @(posedge clk) begin
     if (x == 10'd0)                     grid_cnt <= 0;
@@ -173,7 +164,7 @@ module vga_driver(
     .min_neg(vmin[15]),  .min_bcd(vminBCD[11:0]),
     .max_neg(vmax[15]),  .max_bcd(vmaxBCD[11:0]),
     .trig_neg(trig[15]), .trig_bcd(trigBCD[11:0]),
-    .freq_bcd(freqBCD),
+    .freq_bcd(freqBCD), .hscale(hscale),
     .text_on(text_on),
     .text_box(text_box)
   );
