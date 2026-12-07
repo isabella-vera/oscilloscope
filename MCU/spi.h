@@ -1,3 +1,6 @@
+// Esteban Gonzalez and Isabella Vera
+// estgonzalez@g.hmc.edu  ivera@g.hmc.edu
+// 11/15/2026
 // spi.h
 // SPI1 as controller for the MCU -> FPGA link.
 // Mode 0, MSB first, 16-bit words (see the "Oscilloscope MCU <-> FPGA SPI Interface" doc).

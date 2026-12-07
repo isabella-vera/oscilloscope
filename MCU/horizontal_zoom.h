@@ -1,3 +1,6 @@
+// Esteban Gonzalez and Isabella Vera
+// estgonzalez@g.hmc.edu  ivera@g.hmc.edu
+// 11/15/2026
 // range.h
 // Input range selection for the analog front end.
 //
@@ -17,10 +20,10 @@
 // ---------------- Leg control pins (all on port A) ----------------
 #define RANGE_GPIO        GPIOA
 #define RANGE_GPIO_EN     RCC_AHB2ENR_GPIOAEN
-#define LEG_R2_4K3_PIN    0      // PA0 = Nucleo A0: divider leg 4.3 kOhm  (k = 0.301)
-#define LEG_R2_15K_PIN    1      // PA1 = Nucleo A1: divider leg 15 kOhm   (k = 0.600)
-#define LEG_RG_10K_PIN    3      // PA3 = Nucleo A2: gain leg 10 kOhm      (G = 2)
-#define LEG_RG_2K5_PIN    4      // PA4 = Nucleo A3: gain leg 2.5 kOhm     (G = 5)
+#define LEG_R2_4K3_PIN    10      // PA0 = Nucleo A0: divider leg 4.3 kOhm  (k = 0.301)
+#define LEG_R2_15K_PIN    12      // PA1 = Nucleo A1: divider leg 15 kOhm   (k = 0.600)
+#define LEG_RG_10K_PIN    9      // PA3 = Nucleo A2: gain leg 10 kOhm      (G = 2)
+#define LEG_RG_2K5_PIN    6      // PA4 = Nucleo A3: gain leg 2.5 kOhm     (G = 5)
 
 #define NUM_RANGES           5u
 #define DEFAULT_RANGE_INDEX  0u  // start on +-5 V, the largest range, so nothing clips at power-up
@@ -41,3 +44,5 @@ int32_t range_counts_to_input_mv(uint16_t counts);
 int32_t range_diff_to_input_mv(uint16_t diffCounts);
 
 #endif // RANGE_H
+
+

@@ -1,4 +1,7 @@
-//////// main.c
+// Esteban Gonzalez and Isabella Vera
+// estgonzalez@g.hmc.edu  ivera@g.hmc.edu
+// 11/15/2026
+// main.c
 //////// Each captured frame is summarized on the
 //////// debugger terminal. Later, replace with a function
 //////// that sends the frame over SPI to the FPGA.

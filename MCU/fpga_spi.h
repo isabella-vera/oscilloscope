@@ -1,3 +1,6 @@
+// Esteban Gonzalez and Isabella Vera
+// estgonzalez@g.hmc.edu  ivera@g.hmc.edu
+// 11/15/2026
 // fpga.h
 // MCU -> FPGA frame link, following "Oscilloscope MCU <-> FPGA SPI Interface":
 //   - one message = exactly 365 16-bit words, CS held low for the whole message
@@ -20,8 +23,8 @@
 #include <stdint.h>
 #include "measure.h"
 
-#define FPGA_FRAME_WORDS    365u
-#define FPGA_HEADER_WORDS   5u
+#define FPGA_FRAME_WORDS    366u
+#define FPGA_HEADER_WORDS   6u
 #define FPGA_SAMPLE_WORDS   (FPGA_FRAME_WORDS - FPGA_HEADER_WORDS)   // 360
 #define FPGA_SAMPLE_BITS    9u                                       // bits per packed sample
 

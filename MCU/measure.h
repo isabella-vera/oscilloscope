@@ -1,3 +1,6 @@
+// Esteban Gonzalez and Isabella Vera
+// estgonzalez@g.hmc.edu  ivera@g.hmc.edu
+// 11/15/2026
 // measure.h
 // Measurements on one captured frame: min, max, peak-to-peak and frequency.
 
@@ -17,4 +20,4 @@ typedef struct {
 // Measure a frame of n samples taken at sample_rate samples per second.
 void measure_frame(const uint16_t *f, uint32_t n, uint32_t sample_rate, frame_stats *out);
 
-#endif // MEASURE_H
+#endif

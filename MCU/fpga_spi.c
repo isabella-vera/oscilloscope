@@ -1,5 +1,8 @@
+// Esteban Gonzalez and Isabella Vera
+// estgonzalez@g.hmc.edu  ivera@g.hmc.edu
+// 11/15/2026
 // fpga.c
-// Packs captured frames into the 365-word message and sends them over SPI1.
+// Packs captured frames into the 365 word message and sends them over SPI. 
 
 #include "stm32l432xx.h"
 #include "clock.h"
@@ -68,18 +71,15 @@ static uint16_t sample_to_9bit(uint16_t count) {
 }
 
 void fpga_build_packet(uint16_t *packet, const uint16_t *frame, const frame_stats *st) {
-    // Header (words 0-4)
-    //packet[0] = to_centivolts(range_counts_to_input_mv(trigger_get_level()));  // trigger level
-    //packet[1] = to_centivolts(range_counts_to_input_mv(st->max));              // max voltage
-    //packet[2] = to_centivolts(range_counts_to_input_mv(st->min));              // min voltage
-    //packet[3] = (uint16_t)(st->freq_hz > 10000u ? 10000u : st->freq_hz);       // frequency, Hz
-    packet[0] = to_centivolts((int32_t)counts_to_mv(trigger_get_level()));  // trigger level
-    packet[1] = to_centivolts((int32_t)counts_to_mv(st->max));              // max voltage
-    packet[2] = to_centivolts((int32_t)counts_to_mv(st->min));              // min voltage
+    // Header (words 0-5)
+    packet[0] = to_centivolts(range_counts_to_input_mv(trigger_get_level()));  // trigger level, at the input
+    packet[1] = to_centivolts(range_counts_to_input_mv(st->max));              // max, at the input
+    packet[2] = to_centivolts(range_counts_to_input_mv(st->min));              // min, at the input
     packet[3] = (uint16_t)(st->freq_hz > 10000u ? 10000u : st->freq_hz);       // frequency, Hz
-    packet[4] = (uint16_t)(1u << trigger_get_rate_index());                    // horizontal scale, one-hot:
+    packet[4] = (uint16_t)(1u << trigger_get_rate_index()); 
+    packet[5] = sample_to_9bit(trigger_get_level());                   // horizontal scale, one-hot:
                                                                                // bit 0 = 1 MSa/s ... bit 3 = 1 kSa/s
-    // Samples (words 5-364): 640 samples x 9 bits, packed back to back, MSB first.
+    // Samples (words 6-365): 640 samples x 9 bits, packed back to back, MSB first.
     // Bits are added to 'acc' 9 at a time; whenever it holds 16 or more,
     // the top 16 go out as the next word.
     uint32_t acc   = 0;       // bit accumulator (never holds more than 24 bits)
@@ -108,5 +108,4 @@ void fpga_send_frame(const uint16_t *packet) {
     cs_high();
     delay_us(1);                                 // give the FPGA time to raise ready
 }
-
 

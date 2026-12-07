@@ -1,4 +1,7 @@
-// measure.c
+// Esteban Gonzalez and Isabella Vera
+// estgonzalez@g.hmc.edu  ivera@g.hmc.edu
+// 11/15/2026 
+//measure.c
 // Frequency is measured by counting rising edges across the frame:
 //
 //   - Threshold = halfway between min and max, so it works wherever the
@@ -29,7 +32,7 @@ void measure_frame(const uint16_t *f, uint32_t n, uint32_t sample_rate, frame_st
 
     if (out->vpp < MIN_VPP_COUNTS) return;      // flat signal: no frequency
 
-    // Thresholds around the middle of the signal
+    // Thresholds around the middle of the signal  
     uint16_t mid  = (uint16_t)(lo + out->vpp / 2u);
     uint16_t hyst = (uint16_t)(out->vpp / 10u);
     uint16_t high = (uint16_t)(mid + hyst);
