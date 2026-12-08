@@ -1,5 +1,5 @@
 {
-  "top": "unpacker_tb",
+  "top": "vga_driver_tb",
   "build": {
     "board": "upduino-v3.1",
     "top": "oscope_top",

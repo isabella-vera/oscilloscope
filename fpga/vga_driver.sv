@@ -62,6 +62,8 @@ module vga_driver(
   logic [9:0]  samp_waddr;
   logic [8:0]  samp_wdata;
 
+  // unpack the SPI message
+  // samples get saved into sample RAM
   unpacker loadFrame (
     .clk(clk), .reset(reset), .start(frame_start),
     .rd_addr(rd_addr), .rd_data(rd_data),
@@ -102,6 +104,10 @@ module vga_driver(
   logic       vis1, hs1, vs1;
   logic [8:0] prev_sample; 
 
+  // timing note: text takes x, y, but bc of the pipelining in the module,
+  // text_on and text_box are for the values x1 and y1
+  // this is why the signal is mapped with x1, y1
+
   always_ff @(posedge clk) begin
     x1          <= x;
     y1          <= y;
@@ -124,8 +130,6 @@ module vga_driver(
 
   // gridlines
   // 16-bit one-hot encoding
-  // CURRENTLY PLACEHOLDER VALUES, CHANGE WHEN ZOOM FINALIZED
-  // spacing = (pixels per second on screen) * (time per division)
   // creates dashed vertical lines
   logic [9:0] grid_cnt;
   logic grid_on;
@@ -142,18 +146,8 @@ module vga_driver(
   assign grid_on = ((grid_cnt == 0) || (x1 == 10'd639)) && (y1[1] == 1'b0);
 
   // place trigger level on the screen
+  logic trig_line_on;
   assign trig_line_on = (y1 == trow[9:0]);   // solid line
-
-  // for a lil triangle on the left edge pointing at the trigger
-  localparam int TRI_W = 4;          // triangle is TRI_W wide, 2*TRI_W-1 tall
-  logic [9:0] dy;
-  logic       trig_mark_on;
-
-  // vertical distance from the trigger row
-  assign dy = (y1 >= trow[9:0]) ? (y1 - trow[9:0]) : (trow[9:0] - y1);
-
-  // filled ">" against the left edge, tip at x = TRI_W-1 on the trigger row
-  assign trig_mark_on = (x1 < TRI_W) && ((x1 + dy) < TRI_W);
 
   // get the text for the measurement values
   logic text_on, text_box;

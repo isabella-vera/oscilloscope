@@ -9,21 +9,20 @@ module vga_driver_tb();
   localparam int H_TOTAL = 800, V_TOTAL = 525;
   localparam int H_VIS   = 640, V_VIS   = 480;
   localparam int FRAME_CLKS = H_TOTAL * V_TOTAL;   // 420,000
-  localparam int MSG_WORDS  = 365;
-  localparam bit FAST_START = 1;                   // skip the blank lines the test doesn't need (~3x faster)
-  localparam int CHECK_LINES = 48;                 // pixel-check the top N lines (text, trace, grid all
-                                                   // appear there); up to 480 if your runner has time
+  localparam int MSG_WORDS  = 366;
+  localparam int CHECK_LINES = 48;                 // only check pixels for the top 48 lines
   localparam bit LIMIT_DUMP = 1;                   // pause waveform dumping during the dead time before the load
 
-  localparam logic [2:0] BLACK = 3'b000, WHITE = 3'b111, YELLOW = 3'b110;
+  localparam logic [2:0] BLACK = 3'b000, WHITE = 3'b111, YELLOW = 3'b110, MAGENTA = 3'b101;
 
   // header values sent in the test message
   localparam logic [15:0] TRIG   = 16'hFF85;  // -1.23 V
   localparam logic [15:0] VMAX   = 16'd480;   //  4.80 V
   localparam logic [15:0] VMIN   = 16'hFF06;  // -2.50 V
   localparam logic [15:0] FREQ   = 16'd1000;  //  1000 Hz
-  localparam logic [15:0] HSCALE = 16'h0004;  //  80 px gridline spacing
-  localparam int          SPACING = 80;       //  must match HSCALE in vga_driver's case
+  localparam logic [15:0] HSCALE = 16'h0004;  //  3 ms/div
+  localparam logic [15:0] TROW   = 16'h000A;  //  trigger line on row 10
+  localparam int          SPACING = 80;       //  vga_driver's fixed gridline spacing
 
   int errors = 0;
 
@@ -37,7 +36,7 @@ module vga_driver_tb();
   end
 
   initial begin
-    #60_000_000;
+    #120_000_000;
     $fatal(1, "Timeout at %0t", $time);
   end
 
@@ -65,15 +64,21 @@ module vga_driver_tb();
       else         samples[i] = ((i / 40) % 2) ? 9'd380 : 9'd30;   // low level inside the checked lines
   endtask
 
+  // samples start at word 6 (words 0-5 are the header, including trow)
   task automatic pack_samples();
-    for (int w = 5; w < MSG_WORDS; w++) msg[w] = '0;
+    for (int w = 6; w < MSG_WORDS; w++) msg[w] = '0;
     for (int b = 0; b < 640 * 9; b++)
-      msg[5 + b / 16][15 - (b % 16)] = samples[b / 9][8 - (b % 9)];
+      msg[6 + b / 16][15 - (b % 16)] = samples[b / 9][8 - (b % 9)];
   endtask
 
   initial begin
     make_samples();
-    msg[0] = TRIG; msg[1] = VMAX; msg[2] = VMIN; msg[3] = FREQ; msg[4] = HSCALE;
+    msg[0] = TRIG; 
+    msg[1] = VMAX; 
+    msg[2] = VMIN; 
+    msg[3] = FREQ; 
+    msg[4] = HSCALE;
+    msg[5] = TROW;
     pack_samples();
   end
 
@@ -151,7 +156,10 @@ module vga_driver_tb();
   end
 
   // which kind of pixel this should be (the design's intent, not its code):
-  // 0 blanking, 1 text, 2 trace, 3 grid, 4 background
+  // 0 blanking, 1 text, 2 trace, 3 trigger line, 4 grid, 5 background
+  // priority matches vga_driver: text > trace > trigger line > grid > background
+  localparam int N_KINDS = 6;
+
   function automatic int pixel_kind(input logic [9:0] px, py,
                                     input logic vis, t_on, t_box);
     logic [8:0] s, a, lo, hi;
@@ -162,15 +170,17 @@ module vga_driver_tb();
     lo = (a < s) ? a : s;
     hi = (a < s) ? s : a;
     if (!t_box && py >= lo && py <= hi) return 2;
-    if (!t_box && ((px % SPACING) == 0 || px == 639) && py[1] == 1'b0) return 3;
-    return 4;
+    if (!t_box && py == TROW[9:0]) return 3;
+    if (!t_box && ((px % SPACING) == 0 || px == 639) && py[1] == 1'b0) return 4;
+    return 5;
   endfunction
 
   function automatic logic [2:0] kind_color(input int kind);
     case (kind)
       1:       return WHITE;    // text
       2:       return YELLOW;   // trace
-      3:       return WHITE;    // grid
+      3:       return MAGENTA;  // trigger line
+      4:       return WHITE;    // grid
       default: return BLACK;    // blanking, background
     endcase
   endfunction
@@ -180,13 +190,14 @@ module vga_driver_tb();
       0: return "blanking";
       1: return "text";
       2: return "trace";
-      3: return "grid";
+      3: return "trigger";
+      4: return "grid";
       default: return "background";
     endcase
   endfunction
 
-  int    bad_kind  [0:4];   // ints start at 0
-  int    n_kind    [0:4];
+  int    bad_kind  [0:N_KINDS-1];   // ints start at 0
+  int    n_kind    [0:N_KINDS-1];
   int    pixels_checked = 0;
   bit    armed = 0, checking = 0, frame_done = 0;
 
@@ -224,16 +235,6 @@ module vga_driver_tb();
       $fatal(1, "T1 FAILED: x/y are X after reset. The h_cnt/v_cnt counters have reset tied to 1'b0, so in simulation they never initialize. Connect them to reset.");
     $display("PASSED: T1: x/y counters initialized");
 
-    // skip most of the first (empty) frame: nothing is loaded until the
-    // first frame_start at line 480. Assumes counter's output variable is
-    // named 'out' (as in your spi.sv instances); set FAST_START = 0 if not.
-    if (LIMIT_DUMP) $dumpoff;
-
-    if (FAST_START) begin
-      @(negedge clk) force dut.v_cnt.out = 10'd478;
-      @(negedge clk) release dut.v_cnt.out;
-    end
-
     // T4: first frame_start (y = 480, ~16 ms in): unpacker loads the message
     wait (frame_start === 1'b1);
     if (LIMIT_DUMP) $dumpon;
@@ -245,7 +246,7 @@ module vga_driver_tb();
 
     missing = 0;
     for (int i = 0; i < MSG_WORDS; i++) if (!read_seen[i]) missing++;
-    check(missing == 0, $sformatf("T4: unpacker read all 365 words (%0d never read)", missing));
+    check(missing == 0, $sformatf("T4: unpacker read all 366 words (%0d never read)", missing));
 
     @(negedge clk);
     check(dut.trig   === TRIG,   $sformatf("T4: trig   = %h (exp %h)", dut.trig,   TRIG));
@@ -253,6 +254,7 @@ module vga_driver_tb();
     check(dut.vmin   === VMIN,   $sformatf("T4: vmin   = %h (exp %h)", dut.vmin,   VMIN));
     check(dut.freq   === FREQ,   $sformatf("T4: freq   = %h (exp %h)", dut.freq,   FREQ));
     check(dut.hscale === HSCALE, $sformatf("T4: hscale = %h (exp %h)", dut.hscale, HSCALE));
+    check(dut.trow   === TROW,   $sformatf("T4: trow   = %h (exp %h)", dut.trow,   TROW));
 
     // T5: samples in sample_mem
     begin
@@ -266,18 +268,6 @@ module vga_driver_tb();
       check(bad == 0, $sformatf("T5: all 640 samples correct (%0d bad)", bad));
     end
 
-    // skip the rest of vertical blanking, stopping only for the v_sync
-    // pulse (lines 490-491) so T2 can still check it
-    if (FAST_START) begin
-      if (dut.y < 10'd488) begin
-        @(negedge clk) force dut.v_cnt.out = 10'd488;
-        @(negedge clk) release dut.v_cnt.out;
-      end
-      t0 = vs_pulses;
-      while (vs_pulses == t0) @(posedge clk);
-      @(negedge clk) force dut.v_cnt.out = 10'd524;
-      @(negedge clk) release dut.v_cnt.out;
-    end
 
     // T7 setup: check the next frame (BCD conversions finish long before it)
     armed = 1;
@@ -294,12 +284,12 @@ module vga_driver_tb();
     wait (frame_done);
 
     check(pixels_checked > 0, $sformatf("T7: %0d pixels checked", pixels_checked));
-    for (int k = 0; k < 5; k++)
+    for (int k = 0; k < N_KINDS; k++)
       check(bad_kind[k] == 0, $sformatf("T7: %s pixels correct (%0d of %0d bad)",
                                         kind_name(k), bad_kind[k], n_kind[k]));
 
     // T2: sync timing
-    check(hs_periods > 50 && hs_period_bad == 0, $sformatf("T2: h_sync period = 800 clocks (%0d of %0d bad)", hs_period_bad, hs_periods));
+    check(hs_periods > 50 && hs_period_bad == 0,   $sformatf("T2: h_sync period = 800 clocks (%0d of %0d bad)", hs_period_bad, hs_periods));
     check(hs_width_bad == 0,                       $sformatf("T2: h_sync pulse = 96 clocks (%0d bad)", hs_width_bad));
     check(vs_periods >= 1 && vs_period_bad == 0,   $sformatf("T2: v_sync starts at line 490 (%0d of %0d bad)", vs_period_bad, vs_periods));
     check(y_wraps >= 1 && y_wrap_bad == 0,         $sformatf("T2: line counter wraps 524 -> 0, 525 lines/frame (%0d of %0d bad)", y_wrap_bad, y_wraps));

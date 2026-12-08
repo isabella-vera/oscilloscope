@@ -19,7 +19,7 @@ module btobcd(
   input  logic reset,
   input  logic start, 
   input  logic [15:0] binary, // for the min, max, trigger, frequency 2 byte values
-  output logic [19:0] bcd     // 4 bits for ones, ten, hundreds, thousands, ten thousands = 20 bits
+  output logic [19:0] bcd     // 4 bits each for 5 digits = 20 bits
 );
 
   logic [15:0] sh;

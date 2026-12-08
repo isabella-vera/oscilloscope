@@ -37,11 +37,11 @@ module unpacker #(
   logic [23:0] bitbuf;     // unconsumed bits live in the low bitcnt bits
   logic [4:0]  bitcnt;     // 0..24
 
-  assign rd_addr = {5'b0, word_idx};
+  assign rd_addr = {5'b0, word_idx}; // addresses are 14 bits 
 
-  // the oldest 9 unconsumed bits
+  // get the oldest 9 unconsumed bits
   logic [23:0] shifted;
-  assign shifted = bitbuf >> (bitcnt - 5'd9);
+  assign shifted = bitbuf >> (bitcnt - 5'd9); // shift
 
   always_ff @(posedge clk) begin
     samp_we <= 0;

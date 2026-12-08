@@ -12,7 +12,7 @@ module spi_tb();
   logic [13:0] wr_addr;
   logic [15:0] wr_data;
 
-  localparam int  FRAME_WORDS = 365;
+  localparam int  FRAME_WORDS = 366;
   localparam real SCK_PERIOD  = 1000.0;   // ns -> 1 MHz SCK
 
   int errors = 0;

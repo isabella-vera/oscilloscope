@@ -17,14 +17,14 @@ module text #(
   parameter int X0 = 16,
   parameter int Y0 = 16
 )(
-  input  logic clk,
-  input  logic [9:0] x, y,
+  input logic clk,
+  input logic [9:0] x, y,
   input logic min_neg, 
-  input logic [11:0] min_bcd,  // ones, tenths, hundreths
+  input logic [11:0] min_bcd,   // ones, tenths, hundreths
   input logic max_neg, 
-  input logic [11:0] max_bcd,  // ones, tenths, hundreths
+  input logic [11:0] max_bcd,   // ones, tenths, hundreths
   input logic trig_neg, 
-  input logic [11:0] trig_bcd, // ones, tenths, hundreths
+  input logic [11:0] trig_bcd,  // ones, tenths, hundreths
   input logic [19:0] freq_bcd,  // 5 digits
   input logic [15:0] hscale,    // one-hot time/div select
 
@@ -76,7 +76,7 @@ module text #(
 
   // find which character goes in the current spot
   function automatic logic [7:0] digit(input logic [3:0] d);
-    digit = 8'h30 + {4'h0, d};
+    digit = 8'h30 + {4'h0, d};  // adds 8'h30 (ASCII zero) to get ASCII code for necessary character
   endfunction
 
   // characters of a "+x.xx" field, i = 0..4
@@ -87,6 +87,8 @@ module text #(
       5'd2:    volt_char = ".";
       5'd3:    volt_char = digit(bcd[7:4]);
       5'd4:    volt_char = digit(bcd[3:0]);
+      //5'd5:    volt_char = " ";
+      //5'd6:    volt_char = "V";
       default: volt_char = " ";
     endcase
   endfunction
@@ -121,7 +123,9 @@ module text #(
     endcase
   end
 
-  // pipeline register between the two steps
+  // figuring out the character (subtract, compare, string select, volt_char) and 
+  // then looking it up in the font is too much logic for one clock cycle
+  // need pipeline register between the two steps
   logic [7:0] ch_q;
   logic [2:0] fr_q, fc_q;
   logic       in_box_q;

@@ -47,18 +47,25 @@ module unpacker_tb();
   logic [15:0] msg     [0:MSG_WORDS-1];
   logic [8:0]  samples [0:639];
 
-  // header + 640 9-bit samples packed as one MSB-first bit stream from word 5
+  // creates a sample message like what we'd get from the MCU
+  // header + 640 9-bit samples
   task automatic build_msg(input int seed, input logic [15:0] h0, h1, h2, h3, h4, h5);
-    msg[0] = h0; msg[1] = h1; msg[2] = h2; msg[3] = h3; msg[4] = h4; msg[5] = h5;
-    for (int i = 0; i < 640; i++) samples[i] = (i * seed + 3) % 512;   // hits 0..511
-    samples[0] = 9'h1FF; samples[639] = 9'h000;                       // all ones / all zeros at the ends
-    for (int w = 5; w < MSG_WORDS; w++) msg[w] = '0;
-    for (int b = 0; b < 640 * 9; b++)
-      msg[5 + b / 16][15 - (b % 16)] = samples[b / 9][8 - (b % 9)];
+    msg[0] = h0; // trigger voltage
+    msg[1] = h1; // max voltage
+    msg[2] = h2; // min voltage
+    msg[3] = h3; // frequency
+    msg[4] = h4; // hscale
+    msg[5] = h5; // trigger row
+    for (int i = 0; i < 640; i++) samples[i] = (i * seed + 3) % 512;   // makes 640 samples 
+    samples[0] = 9'h1FF;                                               // first sample all ones
+    samples[639] = 9'h000;                                             // second sample all zeros
+    for (int w = 6; w < MSG_WORDS; w++) msg[w] = '0;                   // clear samples in msg
+    for (int b = 0; b < 640 * 9; b++)                                  // runs through each bit of the samples (skips header)
+      msg[6 + b / 16][15 - (b % 16)] = samples[b / 9][8 - (b % 9)];    // writes 9-bit samples from samples into 16-bit words in msg
   endtask
 
   always @(posedge clk)
-    rd_data <= (rd_addr < MSG_WORDS) ? msg[rd_addr] : 16'hDEAD;
+    rd_data <= (rd_addr < MSG_WORDS) ? msg[rd_addr] : 16'hxxxx;
 
   // ---------------- sample RAM model ----------------
   logic [8:0] got [0:639];
