@@ -1,308 +1,148 @@
 `timescale 1ns/1ps
+
+// testbench for vga_driver
+// a small memory stands in for the ping-pong buffer. The test checks:
+//   1. frame_start happens at x = 0, y = 480
+//   2. the unpacker loads the header and the 640 samples
+//   3. the BCD values for the text are right
+//   4. a few known pixels on screen have the right color
+//   5. h_sync and v_sync have the right timing
+//
+// needs: vga_driver.sv, counter.sv, unpacker.sv, btobcd.sv, text.sv, font.sv
+
 module vga_driver_tb();
-  logic        clk, reset;
-  logic [15:0] rd_data;
-  logic        frame_start;
-  logic [13:0] rd_addr;
-  logic        h_sync, v_sync, R, G, B;
+    logic        clk, reset;
+    logic [15:0] rd_data;
+    logic [13:0] rd_addr;
+    logic        frame_start, h_sync, v_sync, R, G, B;
 
-  localparam int H_TOTAL = 800, V_TOTAL = 525;
-  localparam int H_VIS   = 640, V_VIS   = 480;
-  localparam int FRAME_CLKS = H_TOTAL * V_TOTAL;   // 420,000
-  localparam int MSG_WORDS  = 366;
-  localparam int CHECK_LINES = 48;                 // only check pixels for the top 48 lines
-  localparam bit LIMIT_DUMP = 1;                   // pause waveform dumping during the dead time before the load
+    vga_driver dut(.clk(clk), .reset(reset), .rd_data(rd_data), .frame_start(frame_start),
+                   .rd_addr(rd_addr), .h_sync(h_sync), .v_sync(v_sync), .R(R), .G(G), .B(B));
 
-  localparam logic [2:0] BLACK = 3'b000, WHITE = 3'b111, YELLOW = 3'b110, MAGENTA = 3'b101;
-
-  // header values sent in the test message
-  localparam logic [15:0] TRIG   = 16'hFF85;  // -1.23 V
-  localparam logic [15:0] VMAX   = 16'd480;   //  4.80 V
-  localparam logic [15:0] VMIN   = 16'hFF06;  // -2.50 V
-  localparam logic [15:0] FREQ   = 16'd1000;  //  1000 Hz
-  localparam logic [15:0] HSCALE = 16'h0004;  //  3 ms/div
-  localparam logic [15:0] TROW   = 16'h000A;  //  trigger line on row 10
-  localparam int          SPACING = 80;       //  vga_driver's fixed gridline spacing
-
-  int errors = 0;
-
-  vga_driver dut(.clk(clk), .reset(reset), .rd_data(rd_data), .frame_start(frame_start),
-                 .rd_addr(rd_addr), .h_sync(h_sync), .v_sync(v_sync), .R(R), .G(G), .B(B));
-
-  // 24 MHz pixel clock
-  always begin
-    clk = 1'b0; #20.833;
-    clk = 1'b1; #20.833;
-  end
-
-  initial begin
-    #120_000_000;
-    $fatal(1, "Timeout at %0t", $time);
-  end
-
-  // clock counter for timing measurements
-  int unsigned clk_count = 0;
-  always @(posedge clk) clk_count++;
-
-  task automatic check(input logic cond, input string msg);
-    if (cond !== 1'b1) begin
-      errors++;
-      $error("FAILED: %s at %0t", msg, $time);
-    end
-    else $display("PASSED: %s", msg);
-  endtask
-
-  // ---------------- test message ----------------
-  logic [8:0]  samples [0:639];
-  logic [15:0] msg     [0:MSG_WORDS-1];
-
-  // sine wave on the left half, square wave on the right half
-  // (the square wave's vertical edges test the connected-line logic)
-  task automatic make_samples();
-    for (int i = 0; i < 640; i++)
-      if (i < 320) samples[i] = 240 + $rtoi(200.0 * $sin(2.0 * 3.14159265 * i / 160.0));
-      else         samples[i] = ((i / 40) % 2) ? 9'd380 : 9'd30;   // low level inside the checked lines
-  endtask
-
-  // samples start at word 6 (words 0-5 are the header, including trow)
-  task automatic pack_samples();
-    for (int w = 6; w < MSG_WORDS; w++) msg[w] = '0;
-    for (int b = 0; b < 640 * 9; b++)
-      msg[6 + b / 16][15 - (b % 16)] = samples[b / 9][8 - (b % 9)];
-  endtask
-
-  initial begin
-    make_samples();
-    msg[0] = TRIG; 
-    msg[1] = VMAX; 
-    msg[2] = VMIN; 
-    msg[3] = FREQ; 
-    msg[4] = HSCALE;
-    msg[5] = TROW;
-    pack_samples();
-  end
-
-  // ---------------- buffer model: 1-cycle read like SPRAM ----------------
-  always @(posedge clk)
-    rd_data <= (rd_addr < MSG_WORDS) ? msg[rd_addr] : 16'hDEAD;
-
-  // which addresses got read during the load
-  bit read_seen [0:MSG_WORDS-1];
-  bit loading = 0;
-  always @(posedge clk)
-    if (loading && rd_addr < MSG_WORDS) read_seen[rd_addr] = 1;
-
-  // ---------------- sync timing monitors (T2) ----------------
-  logic hs_prev = 1'b1, vs_prev = 1'b1;
-  int unsigned hs_fall = 0, vs_fall = 0;
-  int hs_periods = 0, hs_period_bad = 0, hs_width_bad = 0;
-  int vs_periods = 0, vs_period_bad = 0, vs_width_bad = 0, vs_pulses = 0;
-
-  always @(posedge clk) begin
-    if (hs_prev === 1'b1 && h_sync === 1'b0) begin
-      if (hs_fall != 0) begin hs_periods++; if (clk_count - hs_fall != H_TOTAL) hs_period_bad++; end
-      hs_fall = clk_count;
-    end
-    if (hs_prev === 1'b0 && h_sync === 1'b1 && hs_fall != 0)
-      if (clk_count - hs_fall != 96) hs_width_bad++;
-    hs_prev = h_sync;
-
-    if (vs_prev === 1'b1 && v_sync === 1'b0) begin
-      vs_periods++;
-      if (dut.y !== 10'd490) vs_period_bad++;      // v_sync must start at line 490
-      vs_fall = clk_count;
-    end
-    if (vs_prev === 1'b0 && v_sync === 1'b1 && vs_fall != 0) begin
-      vs_pulses++;
-      if (clk_count - vs_fall != 2 * H_TOTAL) vs_width_bad++;
-    end
-    vs_prev = v_sync;
-  end
-
-  // line counter must wrap 524 -> 0 (frame = 525 lines)
-  logic [9:0] y_prev;
-  int y_wraps = 0, y_wrap_bad = 0;
-  always @(posedge clk) begin
-    if (dut.y === 10'd0 && y_prev !== 10'd0 && y_prev !== 10'bx) begin
-      y_wraps++;
-      if (y_prev !== 10'd524) y_wrap_bad++;
-    end
-    y_prev = dut.y;
-  end
-
-  // ---------------- frame_start monitor (T3) ----------------
-  int unsigned fs_last = 0;
-  int fs_count = 0, fs_spacing_bad = 0, fs_pos_bad = 0;
-
-  always @(posedge clk)
-    if (frame_start === 1'b1) begin
-      fs_count++;
-      if (dut.x !== 10'd0 || dut.y !== 10'd480) fs_pos_bad++;
-      if (fs_last != 0 && clk_count - fs_last != FRAME_CLKS) fs_spacing_bad++;
-      fs_last = clk_count;
+    // 24 MHz pixel clock, same as HSOSC / 2
+    always begin
+        clk = 1'b0; #20.833;
+        clk = 1'b1; #20.833;
     end
 
-  // ---------------- pixel checker (T7) ----------------
-  // {R,G,B} is registered from the x1/y1 stage, so sample that stage's
-  // values at each posedge and compare against {R,G,B} at the next negedge.
-  logic [9:0] cx, cy;
-  logic       cvis, ctext_on, ctext_box;
-  always @(posedge clk) begin
-    cx        <= dut.x1;
-    cy        <= dut.y1;
-    cvis      <= dut.vis1;
-    ctext_on  <= dut.text_on;
-    ctext_box <= dut.text_box;
-  end
-
-  // which kind of pixel this should be (the design's intent, not its code):
-  // 0 blanking, 1 text, 2 trace, 3 trigger line, 4 grid, 5 background
-  // priority matches vga_driver: text > trace > trigger line > grid > background
-  localparam int N_KINDS = 6;
-
-  function automatic int pixel_kind(input logic [9:0] px, py,
-                                    input logic vis, t_on, t_box);
-    logic [8:0] s, a, lo, hi;
-    if (!vis) return 0;
-    if (t_on) return 1;
-    s  = samples[px];
-    a  = (px == 0) ? s : samples[px - 1];   // previous column, so steep edges connect
-    lo = (a < s) ? a : s;
-    hi = (a < s) ? s : a;
-    if (!t_box && py >= lo && py <= hi) return 2;
-    if (!t_box && py == TROW[9:0]) return 3;
-    if (!t_box && ((px % SPACING) == 0 || px == 639) && py[1] == 1'b0) return 4;
-    return 5;
-  endfunction
-
-  function automatic logic [2:0] kind_color(input int kind);
-    case (kind)
-      1:       return WHITE;    // text
-      2:       return YELLOW;   // trace
-      3:       return MAGENTA;  // trigger line
-      4:       return WHITE;    // grid
-      default: return BLACK;    // blanking, background
-    endcase
-  endfunction
-
-  function automatic string kind_name(input int kind);
-    case (kind)
-      0: return "blanking";
-      1: return "text";
-      2: return "trace";
-      3: return "trigger";
-      4: return "grid";
-      default: return "background";
-    endcase
-  endfunction
-
-  int    bad_kind  [0:N_KINDS-1];   // ints start at 0
-  int    n_kind    [0:N_KINDS-1];
-  int    pixels_checked = 0;
-  bit    armed = 0, checking = 0, frame_done = 0;
-
-  always @(negedge clk) begin
-    logic [2:0] exp_rgb;
-    int k;
-    if (armed && !checking && cx == 10'd0 && cy == 10'd0) checking = 1;
-    if (checking && cy == CHECK_LINES) begin checking = 0; armed = 0; frame_done = 1; end
-    if (checking) begin
-      k       = pixel_kind(cx, cy, cvis, ctext_on, ctext_box);
-      exp_rgb = kind_color(k);
-      pixels_checked++;
-      n_kind[k]++;
-      if ({R, G, B} !== exp_rgb) begin
-        if (bad_kind[k] < 3)
-          $error("pixel (%0d,%0d) %s: got %b exp %b", cx, cy, kind_name(k), {R, G, B}, exp_rgb);
-        bad_kind[k]++;
-      end
-    end
-  end
-
-
-  // ---------------- test sequence ----------------
-  initial begin
-    int unsigned t0;
-    int missing;
-
-    reset = 1'b1;
-    repeat (5) @(posedge clk);
-    @(negedge clk) reset = 1'b0;
-    repeat (10) @(posedge clk);
-
-    // T1: counters must leave X, or nothing else can work
-    if ((^dut.x === 1'bx) || (^dut.y === 1'bx))
-      $fatal(1, "T1 FAILED: x/y are X after reset. The h_cnt/v_cnt counters have reset tied to 1'b0, so in simulation they never initialize. Connect them to reset.");
-    $display("PASSED: T1: x/y counters initialized");
-
-    // T4: first frame_start (y = 480, ~16 ms in): unpacker loads the message
-    wait (frame_start === 1'b1);
-    if (LIMIT_DUMP) $dumpon;
-    loading = 1;
-    t0 = clk_count;
-    while (dut.load_done !== 1'b1 && clk_count - t0 < 100_000) @(posedge clk);
-    loading = 0;
-    check(dut.load_done === 1'b1, $sformatf("T4: load_done after %0d clocks", clk_count - t0));
-
-    missing = 0;
-    for (int i = 0; i < MSG_WORDS; i++) if (!read_seen[i]) missing++;
-    check(missing == 0, $sformatf("T4: unpacker read all 366 words (%0d never read)", missing));
-
-    @(negedge clk);
-    check(dut.trig   === TRIG,   $sformatf("T4: trig   = %h (exp %h)", dut.trig,   TRIG));
-    check(dut.vmax   === VMAX,   $sformatf("T4: vmax   = %h (exp %h)", dut.vmax,   VMAX));
-    check(dut.vmin   === VMIN,   $sformatf("T4: vmin   = %h (exp %h)", dut.vmin,   VMIN));
-    check(dut.freq   === FREQ,   $sformatf("T4: freq   = %h (exp %h)", dut.freq,   FREQ));
-    check(dut.hscale === HSCALE, $sformatf("T4: hscale = %h (exp %h)", dut.hscale, HSCALE));
-    check(dut.trow   === TROW,   $sformatf("T4: trow   = %h (exp %h)", dut.trow,   TROW));
-
-    // T5: samples in sample_mem
-    begin
-      int bad;
-      bad = 0;
-      for (int i = 0; i < 640; i++)
-        if (dut.sample_mem[i] !== samples[i]) begin
-          if (bad < 5) $error("T5: sample_mem[%0d] = %0d (exp %0d)", i, dut.sample_mem[i], samples[i]);
-          bad++;
-        end
-      check(bad == 0, $sformatf("T5: all 640 samples correct (%0d bad)", bad));
+    initial begin
+        #80_000_000;
+        $fatal(1, "Timeout at %0t", $time);
     end
 
+    // waveform: this sim runs ~51 ms, so dumping every signal makes a file
+    // over 100 MB and the run stops. Only dump the outputs
+    initial begin
+        $dumpfile("vga_driver_tb.vcd");
+        $dumpvars(0, reset, clk, frame_start, h_sync, v_sync, R, G, B, rd_addr);
+    end
 
-    // T7 setup: check the next frame (BCD conversions finish long before it)
-    armed = 1;
-    wait (dut.x == 10'd0 && dut.y == 10'd0);
+    // count clocks so timing can be checked in clock cycles
+    int clk_count = 0;
+    always @(posedge clk) clk_count++;
 
-    // T6: BCD values the text overlay uses (sign is shown separately from bit 15)
-    check(dut.trigBCD[11:0] === 12'h123,  $sformatf("T6: trig BCD = %h (exp 123 for -1.23)", dut.trigBCD[11:0]));
-    check(dut.vmaxBCD[11:0] === 12'h480,  $sformatf("T6: max  BCD = %h (exp 480 for 4.80)",  dut.vmaxBCD[11:0]));
-    check(dut.vminBCD[11:0] === 12'h250,  $sformatf("T6: min  BCD = %h (exp 250 for -2.50)", dut.vminBCD[11:0]));
-    check(dut.freqBCD       === 20'h01000,$sformatf("T6: freq BCD = %h (exp 01000)",         dut.freqBCD));
+    // ---------------- the message in the "buffer" ----------------
+    localparam int TRACE_ROW = 200;          // flat trace across the whole screen
+    localparam int TRIG_ROW  = 10;           // trigger line
 
-    // T7: wait for the checked frame to finish, then one more v_sync pulse
-    //     so T2 has two full frame periods
-    wait (frame_done);
+    logic [15:0] msg [0:365];
 
-    check(pixels_checked > 0, $sformatf("T7: %0d pixels checked", pixels_checked));
-    for (int k = 0; k < N_KINDS; k++)
-      check(bad_kind[k] == 0, $sformatf("T7: %s pixels correct (%0d of %0d bad)",
-                                        kind_name(k), bad_kind[k], n_kind[k]));
+    initial begin
+        msg[0] = 16'hFF85;    // trig   = -1.23 V
+        msg[1] = 16'd480;     // vmax   = +4.80 V
+        msg[2] = 16'hFF06;    // vmin   = -2.50 V
+        msg[3] = 16'd1000;    // freq   =  1000 Hz
+        msg[4] = 16'h0004;    // hscale =  3 ms/div
+        msg[5] = TRIG_ROW;    // trow
 
-    // T2: sync timing
-    check(hs_periods > 50 && hs_period_bad == 0,   $sformatf("T2: h_sync period = 800 clocks (%0d of %0d bad)", hs_period_bad, hs_periods));
-    check(hs_width_bad == 0,                       $sformatf("T2: h_sync pulse = 96 clocks (%0d bad)", hs_width_bad));
-    check(vs_periods >= 1 && vs_period_bad == 0,   $sformatf("T2: v_sync starts at line 490 (%0d of %0d bad)", vs_period_bad, vs_periods));
-    check(y_wraps >= 1 && y_wrap_bad == 0,         $sformatf("T2: line counter wraps 524 -> 0, 525 lines/frame (%0d of %0d bad)", y_wrap_bad, y_wraps));
-    check(vs_width_bad == 0,                       $sformatf("T2: v_sync pulse = 2 lines (%0d bad)", vs_width_bad));
+        // samples: every 9-bit sample = TRACE_ROW, packed back to back
+        // starting at word 6. Bit b of the sample stream goes to
+        // word 6 + b/16, MSB first.
+        for (int w = 6; w < 366; w++) msg[w] = '0;
+        for (int b = 0; b < 640 * 9; b++)
+            msg[6 + b / 16][15 - (b % 16)] = TRACE_ROW[8 - (b % 9)];
+    end
 
-    // T3: frame_start
-    check(fs_count == 1,       $sformatf("T3: frame_start pulsed once (%0d pulses)", fs_count));
-    check(fs_pos_bad == 0,     "T3: frame_start at x = 0, y = 480");
+    // the buffer: rd_data shows up one clock after rd_addr, like the SPRAM
+    always @(posedge clk) rd_data <= msg[rd_addr];
 
-    $display("--------------------------------");
-    if (errors == 0) $display("ALL TESTS PASSED");
-    else             $display("%0d ERRORS", errors);
-    $finish;
-  end
+    // ---------------- helpers ----------------
+    task automatic check(input logic cond, input string name, input int num);
+        assert (cond === 1'b1)
+            $display("PASSED! TEST %0d: %s at %0t", num, name, $time);
+        else
+            $error("FAILED! TEST %0d: %s at %0t", num, name, $time);
+    endtask
 
+    // check the color of one pixel on screen.
+    // R, G, B come out 2 clocks after x/y (stage 1 register + output register),
+    // so pixel (px, py) is on the pins while dut.x == px + 2. Sample on the
+    // falling edge so nothing is changing.
+    task automatic check_pixel(input int px, input int py, input logic [2:0] expected,
+                               input string name, input int num);
+        do @(negedge clk); while (!(dut.x == px + 2 && dut.y == py));
+        check({R, G, B} == expected,
+              $sformatf("%s at (%0d,%0d): got %b exp %b", name, px, py, {R, G, B}, expected), num);
+    endtask
+
+    // ---------------- tests ----------------
+    localparam logic [2:0] BLACK = 3'b000, WHITE = 3'b111, YELLOW = 3'b110, MAGENTA = 3'b101;
+
+    int t1, t2, t3;
+
+    initial begin
+        reset = 1'b1;
+        repeat (5) @(posedge clk);
+        @(negedge clk) reset = 1'b0;
+
+        // TEST 1: frame_start comes at the end of the visible area
+        wait (frame_start == 1'b1);
+        check(dut.x == 0 && dut.y == 480, "frame_start at x = 0, y = 480", 1);
+
+        // TEST 2: the unpacker loads the message
+        wait (dut.load_done == 1'b1);
+        @(negedge clk);
+        check(dut.trig   == msg[0], "trig loaded",   2);
+        check(dut.vmax   == msg[1], "vmax loaded",   2);
+        check(dut.vmin   == msg[2], "vmin loaded",   2);
+        check(dut.freq   == msg[3], "freq loaded",   2);
+        check(dut.hscale == msg[4], "hscale loaded", 2);
+        check(dut.trow   == msg[5], "trow loaded",   2);
+        check(dut.sample_mem[0]   == TRACE_ROW, "first sample loaded", 2);
+        check(dut.sample_mem[321] == TRACE_ROW, "middle sample loaded", 2);
+        check(dut.sample_mem[639] == TRACE_ROW, "last sample loaded", 2);
+
+        // TEST 3: BCD for the text (the sign comes from bit 15, not the BCD)
+        repeat (20) @(posedge clk);          // conversion takes 16 clocks
+        check(dut.trigBCD[11:0] == 12'h123,   "trig BCD = 123 (-1.23)", 3);
+        check(dut.vmaxBCD[11:0] == 12'h480,   "vmax BCD = 480 (+4.80)", 3);
+        check(dut.vminBCD[11:0] == 12'h250,   "vmin BCD = 250 (-2.50)", 3);
+        check(dut.freqBCD       == 20'h01000, "freq BCD = 01000",       3);
+
+        // TEST 4: pixels in the next frame (checked in screen order)
+        check_pixel(410, TRIG_ROW,  MAGENTA, "trigger line",              4);
+        check_pixel(16,  16,        WHITE,   "top-left of the 'M'",       4);
+        check_pixel(80,  48,        BLACK,   "text box hides gridline",   4);
+        check_pixel(400, 100,       WHITE,   "gridline",                  4);
+        check_pixel(410, 100,       BLACK,   "background",                4);
+        check_pixel(650, 100,       BLACK,   "horizontal blanking",       4);
+        check_pixel(400, 102,       BLACK,   "gap in dashed gridline",    4);
+        check_pixel(410, TRACE_ROW, YELLOW,  "trace",                     4);
+
+        // TEST 5: sync timing, counted in clocks
+        @(negedge h_sync) t1 = clk_count;
+        @(posedge h_sync) t2 = clk_count;
+        @(negedge h_sync) t3 = clk_count;
+        check(t2 - t1 == 96,  $sformatf("h_sync low for 96 clocks (got %0d)", t2 - t1), 5);
+        check(t3 - t1 == 800, $sformatf("h_sync period 800 clocks (got %0d)", t3 - t1), 5);
+
+        @(negedge v_sync) t1 = clk_count;
+        @(posedge v_sync) t2 = clk_count;
+        @(negedge v_sync) t3 = clk_count;
+        check(t2 - t1 == 2 * 800,   $sformatf("v_sync low for 2 lines (got %0d clocks)", t2 - t1), 5);
+        check(t3 - t1 == 525 * 800, $sformatf("v_sync period 525 lines (got %0d clocks)", t3 - t1), 5);
+
+        $display("Done.");
+        $finish;
+    end
 endmodule

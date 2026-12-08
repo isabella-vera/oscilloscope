@@ -83,7 +83,9 @@ module unpacker_tb();
   // ---------------- one load ----------------
   task automatic run_load(input string label, input logic [15:0] h0, h1, h2, h3, h4, h5);
     int cycles, bad;
-    n_writes = 0; n_done = 0; order_bad = 0;
+    n_writes = 0; 
+    n_done = 0; 
+    order_bad = 0;
 
     @(negedge clk) start = 1'b1;
     @(negedge clk) start = 1'b0;

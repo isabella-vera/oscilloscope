@@ -45,7 +45,8 @@ module btobcd_tb();
         run_test(16'd10000, 20'h10000, 1);
         run_test(16'd500,   20'h00500, 2);
         run_test(16'd499,   20'h00499, 3);
-        run_test(16'd01234,   20'h01234, 4);
+        run_test(16'd01234, 20'h01234, 4);
+        run_test(16'd54321, 20'h54321, 5);
 
 
         $display("Done.");

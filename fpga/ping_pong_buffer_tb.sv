@@ -27,14 +27,14 @@ module ping_pong_buffer_tb();
 
   // ---------------- helpers ----------------
 
-  // distinct data per frame, so we can tell which buffer we're reading
+  // create distinct data per frame, so we can tell which buffer we're reading
   function automatic logic [15:0] pattern(input int frame, input int addr);
     return {frame[3:0], addr[11:0]};
   endfunction
 
-  // uses !== so X counts as a failure instead of silently passing
+  
   task automatic check(input logic cond, input string msg);
-    if (cond !== 1'b1) begin
+    if (cond !== 1'b1) begin // uses !== so X counts as a failure instead of silently passing
       errors++;
       $error("FAILED: %s at %0t", msg, $time);
     end
