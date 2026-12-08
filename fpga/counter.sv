@@ -6,14 +6,14 @@
 // This module was modified for lab 2 to include cleaner verilog and be more compatible for various counter uses
 // no test bench here because it has been previously verified
 
+
 module counter #( parameter int width = 4,
                   parameter int max = 10 )
                   
-                ( input logic clk,
-                  input logic reset,
-                  input logic enable,
-
-                  output logic [width-1:0] out = '0 );
+                ( input  logic clk,
+                  input  logic reset,
+                  input  logic enable,
+                  output logic [width-1:0] out );
 				  
 				  
 
@@ -28,6 +28,9 @@ module counter #( parameter int width = 4,
                           else begin
                               out <= out + 1'b1;
                           end
+                      end
+                      else begin
+                        out <= out;
                       end
                   end
 

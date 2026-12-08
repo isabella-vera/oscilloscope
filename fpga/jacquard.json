@@ -1,0 +1,26 @@
+{
+  "top": "vga_driver_tb",
+  "build": {
+    "board": "upduino-v3.1",
+    "top": "oscope_top",
+    "frontend": "slang",
+    "allowUnconstrained": true,
+    "pins": {
+      "B": 13,
+      "cs": 20,
+      "G": 9,
+      "miso": 12,
+      "mosi": 10,
+      "R": 18,
+      "reset": 34,
+      "sck": 21,
+      "vga_h_sync": 3,
+      "vga_v_sync": 44
+    },
+    "pinOptions": {
+      "reset": {
+        "pullup": true
+      }
+    }
+  }
+}
