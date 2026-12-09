@@ -1,5 +1,7 @@
 # Fall 2026 E155 Final Project: Oscilloscope
-**Authors:** Isabella Vera and Esteban Gonzalez, December 2026
+Isabella Vera and Esteban Gonzalez
+December 2026
+
 A digital oscilloscope built for the microPs Final Project. The STM32 MCU samples the input signal using it's built in ADC peripheral, aligns signal frames to the trigger level, and works out the signal measurements (min & max voltage and frequency). It sends each frame to the iCE40 UltraPlus FPGA over SPI, and the FPGA draws the waveform, gridlines, trigger level and a text readout on a standard VGA monitor.
 
 ---
