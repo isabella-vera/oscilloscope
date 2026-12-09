@@ -9,7 +9,7 @@ A digital oscilloscope built for the microPs Final Project. The STM32 MCU sample
 - Functioning trigger controlled by a potentiometer
 - Signal scaling implemented with an analog circuit front end
 - 640 × 480 VGA output 
-- Accurate signal measurements displayed on the display
+- Accurate signal measurements displayed on the monitor
 
 ---
 
